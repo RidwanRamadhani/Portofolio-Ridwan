@@ -28,7 +28,7 @@ export default function LightTransitionSection() {
         className="pointer-events-none relative z-10 select-none text-center"
       >
         <span className="font-display text-5xl font-black uppercase tracking-tight text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.45)] sm:text-7xl md:text-8xl lg:text-9xl">
-          PORTFOLIO
+          PORTOFOLIO
         </span>
       </motion.div>
     </div>

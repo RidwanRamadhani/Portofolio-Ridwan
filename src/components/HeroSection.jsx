@@ -51,7 +51,7 @@ export default function HeroSection({ onScrollNext }) {
           className="font-display text-4xl font-extrabold uppercase tracking-tight text-white drop-shadow-[0_6px_30px_rgba(0,0,0,0.85)] sm:text-6xl md:text-7xl lg:text-8xl"
         >
           Welcome To My
-          <span className="block">Portfolio</span>
+          <span className="block">Portofolio</span>
         </motion.h1>
       </motion.div>
 
