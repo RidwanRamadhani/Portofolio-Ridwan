@@ -1,19 +1,24 @@
 import { createClient } from '@supabase/supabase-js';
 
 /**
- * Supabase client configuration.
- * Setup SQL tersedia di `supabase/comments_schema.sql` (tabel `comments` + RLS + bucket `comment-avatars`).
+ * Supabase client configuration with safe browser-key validation.
+ * SQL & Realtime setup: `supabase/comments_schema.sql`.
  */
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+const rawUrl = (import.meta.env.VITE_SUPABASE_URL || '').trim();
+const rawKey = (
+  import.meta.env.VITE_SUPABASE_ANON_KEY ||
+  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+  ''
+).trim();
 
-export const isSupabaseConfigured = Boolean(
-  supabaseUrl &&
-    supabaseAnonKey &&
-    !supabaseUrl.includes('your-project-ref') &&
-    !supabaseAnonKey.includes('your_supabase_anon_key')
-);
+const isPlaceholder =
+  !rawUrl ||
+  !rawKey ||
+  rawUrl.includes('your-project-ref') ||
+  rawKey.includes('your_supabase');
 
-export const supabase = isSupabaseConfigured
-  ? createClient(supabaseUrl, supabaseAnonKey)
-  : null;
+export const isSecretKeyInBrowser = rawKey.startsWith('sb_secret_');
+
+export const isSupabaseConfigured = Boolean(!isPlaceholder && !isSecretKeyInBrowser);
+
+export const supabase = isSupabaseConfigured ? createClient(rawUrl, rawKey) : null;

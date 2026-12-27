@@ -51,3 +51,6 @@ create policy "Public can upload comment avatars"
   for insert
   to anon, authenticated
   with check (bucket_id = 'comment-avatars');
+
+-- Aktifkan Supabase Realtime untuk tabel comments
+alter publication supabase_realtime add table public.comments;

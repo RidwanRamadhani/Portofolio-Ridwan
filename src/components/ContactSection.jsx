@@ -12,9 +12,19 @@ import {
   CheckCircle2,
   AlertCircle,
   Loader2,
+  Copy,
+  Check,
+  Info,
 } from 'lucide-react';
 import { PROFILE, SOCIAL_LINKS } from '../data/content';
-import { getComments, addComment } from '../services/commentStorage';
+import { isSupabaseConfigured, isSecretKeyInBrowser } from '../lib/supabase';
+import {
+  getComments,
+  addComment,
+  normalizeCommentRow,
+  subscribeToComments,
+  unsubscribeCommentsChannel,
+} from '../services/commentStorage';
 import { RevealHeading, RevealLabel, RevealParagraph } from './TextReveal';
 
 const TARGET_EMAIL = 'rramadhani738@gmail.com';
@@ -26,13 +36,24 @@ function SocialIcon({ id }) {
   return <Mail className="h-5 w-5 text-rose-500" />;
 }
 
-export default function ContactSection() {
-  // Contact form state (Web3Forms -> rramadhani738@gmail.com)
-  const [contactForm, setContactForm] = useState({ name: '', email: '', message: '' });
-  const [contactStatus, setContactStatus] = useState({ type: '', text: '' });
-  const [sendingContact, setSendingContact] = useState(false);
+function getWeb3FormsKey() {
+  const raw =
+    import.meta.env.VITE_FORM_KEY ||
+    import.meta.env.VITE_WEB3FORMS_ACCESS_KEY ||
+    '';
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed === 'your_web3forms_access_key_here') return '';
+  return trimmed;
+}
 
-  // Comments state (Supabase)
+export default function ContactSection() {
+  // Contact form state (Web3Forms)
+  const [contactForm, setContactForm] = useState({ name: '', email: '', message: '' });
+  const [contactStatus, setContactStatus] = useState({ type: '', text: '', showFallback: false });
+  const [sendingContact, setSendingContact] = useState(false);
+  const [copiedEmail, setCopiedEmail] = useState(false);
+
+  // Comments state (Supabase Realtime)
   const [comments, setComments] = useState([]);
   const [loadingComments, setLoadingComments] = useState(true);
   const [commentForm, setCommentForm] = useState({
@@ -48,71 +69,113 @@ export default function ContactSection() {
   useEffect(() => {
     let active = true;
     setLoadingComments(true);
+
     getComments()
       .then((rows) => {
-        if (active) setComments(rows);
+        if (!active) return;
+        setComments(rows);
       })
-      .catch(() => {
-        if (active) {
-          setCommentStatus({
-            type: 'error',
-            text: 'Gagal memuat daftar komentar. Silakan coba muat ulang halaman.',
-          });
-        }
+      .catch((err) => {
+        if (!active) return;
+        setCommentStatus({
+          type: 'error',
+          text: err?.message || 'Gagal memuat komentar dari Supabase.',
+        });
       })
       .finally(() => {
         if (active) setLoadingComments(false);
       });
+
+    const channel = subscribeToComments((payload) => {
+      if (!active) return;
+      if (payload.eventType === 'INSERT' && payload.new) {
+        const incoming = normalizeCommentRow(payload.new);
+        setComments((prev) => {
+          if (prev.some((c) => c.id === incoming.id)) return prev;
+          return [incoming, ...prev];
+        });
+      } else if (payload.eventType === 'UPDATE' && payload.new) {
+        const updated = normalizeCommentRow(payload.new);
+        setComments((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
+      } else if (payload.eventType === 'DELETE' && payload.old) {
+        setComments((prev) => prev.filter((c) => c.id !== payload.old.id));
+      }
+    });
+
     return () => {
       active = false;
+      unsubscribeCommentsChannel(channel);
     };
   }, []);
 
+  const handleCopyEmail = async () => {
+    try {
+      await navigator.clipboard.writeText(TARGET_EMAIL);
+      setCopiedEmail(true);
+      setTimeout(() => setCopiedEmail(false), 2000);
+    } catch {
+      // Ignore clipboard failures
+    }
+  };
+
+  const buildMailtoHref = () => {
+    const subject = encodeURIComponent('Pesan Portofolio - Ridwan Ramadhani');
+    const body = encodeURIComponent(
+      `Nama: ${contactForm.name}\nEmail: ${contactForm.email}\n\n${contactForm.message}`
+    );
+    return `mailto:${TARGET_EMAIL}?subject=${subject}&body=${body}`;
+  };
+
   const handleContactSubmit = async (e) => {
     e.preventDefault();
-    const accessKey = import.meta.env.VITE_WEB3FORMS_ACCESS_KEY;
+    const accessKey = getWeb3FormsKey();
 
-    if (!accessKey || accessKey === 'your_web3forms_access_key_here') {
+    if (!accessKey) {
       setContactStatus({
-        type: 'error',
-        text: `Pengiriman formulir sedang tidak tersedia. Silakan kirim email langsung ke ${TARGET_EMAIL}.`,
+        type: 'info',
+        text: 'Pengiriman otomatis sedang tidak aktif saat ini. Anda tetap bisa mengirim pesan langsung lewat aplikasi email Anda.',
+        showFallback: true,
       });
       return;
     }
 
     setSendingContact(true);
-    setContactStatus({ type: '', text: '' });
+    setContactStatus({ type: '', text: '', showFallback: false });
 
     try {
+      const senderEmail = contactForm.email.trim();
       const res = await fetch('https://api.web3forms.com/submit', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({
           access_key: accessKey,
-          email: TARGET_EMAIL,
-          subject: `Pesan Portofolio dari ${contactForm.name.trim()}`,
-          from_name: contactForm.name.trim(),
-          replyto: contactForm.email.trim(),
-          message: `Pengirim: ${contactForm.name.trim()} (${contactForm.email.trim()})\n\n${contactForm.message.trim()}`,
+          name: contactForm.name.trim(),
+          email: senderEmail,
+          replyto: senderEmail,
+          message: contactForm.message.trim(),
+          subject: 'Pesan Portofolio - Ridwan Ramadhani',
         }),
       });
       const data = await res.json();
       if (res.ok && data.success) {
         setContactStatus({
           type: 'success',
-          text: 'Pesan berhasil dikirim ke email Ridwan. Terima kasih sudah menghubungi!',
+          text: 'Pesan berhasil dikirim! Terima kasih sudah menghubungi Ridwan.',
+          showFallback: false,
         });
         setContactForm({ name: '', email: '', message: '' });
       } else {
         setContactStatus({
           type: 'error',
-          text: data.message || 'Gagal mengirim pesan. Silakan coba beberapa saat lagi.',
+          text: data.message || 'Gagal mengirim pesan. Gunakan tombol email langsung di bawah agar pesan tidak hilang.',
+          showFallback: true,
         });
       }
     } catch {
       setContactStatus({
         type: 'error',
-        text: 'Terjadi kesalahan jaringan saat mengirim pesan. Periksa koneksi Anda dan coba lagi.',
+        text: 'Terjadi gangguan jaringan saat mengirim pesan. Silakan kirim langsung lewat email di bawah.',
+        showFallback: true,
       });
     } finally {
       setSendingContact(false);
@@ -163,16 +226,26 @@ export default function ContactSection() {
     setCommentStatus({ type: '', text: '' });
 
     try {
-      const updated = await addComment({
+      const { inserted, uploadWarning } = await addComment({
         name: cleanName,
         message: cleanMessage,
         avatarFile: commentForm.avatarFile,
         avatarDataUrl: commentForm.avatarPreview,
       });
-      setComments(updated);
+
+      setComments((prev) => {
+        if (prev.some((c) => c.id === inserted.id)) return prev;
+        return [inserted, ...prev];
+      });
+
       setCommentForm({ name: '', message: '', avatarFile: null, avatarPreview: '' });
       setPhotoError('');
-      setCommentStatus({ type: 'success', text: 'Komentar berhasil ditambahkan!' });
+      setCommentStatus({
+        type: 'success',
+        text: uploadWarning
+          ? `Komentar tersimpan. Catatan: ${uploadWarning}`
+          : 'Komentar berhasil dikirim!',
+      });
     } catch (err) {
       setCommentStatus({
         type: 'error',
@@ -253,18 +326,48 @@ export default function ContactSection() {
 
                 {contactStatus.text && (
                   <div
-                    className={`flex items-start gap-2 rounded-xl p-3 text-xs ${
+                    className={`space-y-2.5 rounded-xl p-3 text-xs ${
                       contactStatus.type === 'success'
                         ? 'bg-emerald-50 text-emerald-700'
-                        : 'bg-rose-50 text-rose-700'
+                        : contactStatus.type === 'error'
+                        ? 'bg-rose-50 text-rose-700'
+                        : 'bg-blue-50 text-blue-700'
                     }`}
                   >
-                    {contactStatus.type === 'success' ? (
-                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-                    ) : (
-                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                    <div className="flex items-start gap-2">
+                      {contactStatus.type === 'success' ? (
+                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                      ) : contactStatus.type === 'error' ? (
+                        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                      ) : (
+                        <Info className="mt-0.5 h-4 w-4 shrink-0" />
+                      )}
+                      <span>{contactStatus.text}</span>
+                    </div>
+
+                    {contactStatus.showFallback && (
+                      <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                        <a
+                          href={buildMailtoHref()}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-blue-700"
+                        >
+                          <Mail className="h-3.5 w-3.5" />
+                          Kirim via Email
+                        </a>
+                        <button
+                          type="button"
+                          onClick={handleCopyEmail}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-100"
+                        >
+                          {copiedEmail ? (
+                            <Check className="h-3.5 w-3.5 text-emerald-600" />
+                          ) : (
+                            <Copy className="h-3.5 w-3.5" />
+                          )}
+                          {copiedEmail ? 'Tersalin!' : TARGET_EMAIL}
+                        </button>
+                      </div>
                     )}
-                    <span>{contactStatus.text}</span>
                   </div>
                 )}
 
@@ -317,11 +420,31 @@ export default function ContactSection() {
           <div className="space-y-6 lg:col-span-7">
             {/* Tulis Komentar Card */}
             <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_10px_30px_rgba(15,23,42,0.06)]">
-              <div className="flex items-center gap-2">
-                <MessageSquare className="h-5 w-5 text-blue-600" />
-                <RevealHeading as="h3" className="font-display text-lg font-bold text-slate-900">
-                  Tulis Komentar
-                </RevealHeading>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <MessageSquare className="h-5 w-5 text-blue-600" />
+                  <RevealHeading as="h3" className="font-display text-lg font-bold text-slate-900">
+                    Tulis Komentar
+                  </RevealHeading>
+                </div>
+
+                {/* Connection Status Badge */}
+                {isSecretKeyInBrowser ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700">
+                    <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
+                    Key Tidak Valid
+                  </span>
+                ) : isSupabaseConfigured ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                    Realtime Aktif
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700">
+                    <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                    Mode Lokal
+                  </span>
+                )}
               </div>
 
               <form onSubmit={handleCommentSubmit} className="mt-4 space-y-4">
