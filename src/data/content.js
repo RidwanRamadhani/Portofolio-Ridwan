@@ -158,17 +158,16 @@ export const PROJECTS = [
   },
   {
     id: 'proj-figma-bahari',
-    title: 'Coffe Shop BAHARI & Eksplorasi Figma',
+    title: 'Coffee Shop BAHARI & Eksplorasi Figma',
     category: 'Studi Kasus / Eksplorasi',
     badge: 'Eksplorasi UI/UX • Figma',
     description:
-      'Eksplorasi desain antarmuka pengguna di Figma, termasuk konsep aplikasi & website Coffe Shop BAHARI dengan sistem komponen yang konsisten.',
+      'Eksplorasi desain antarmuka pengguna di Figma, termasuk konsep aplikasi & website Coffee Shop BAHARI dengan sistem komponen yang konsisten.',
     fullDescription:
-      'Studi kasus perancangan UI/UX di Figma yang mencakup riset tata letak, tipografi, palet warna hangat, serta prototipe alur pemesanan untuk Coffe Shop BAHARI dan eksplorasi desain antarmuka lainnya.',
+      'Studi kasus perancangan UI/UX di Figma yang mencakup riset tata letak, tipografi, palet warna, serta prototipe alur pemesanan hingga checkout QRIS untuk Coffee Shop BAHARI dan eksplorasi desain antarmuka lainnya.',
     techStack: ['Figma', 'UI/UX Design', 'Prototyping', 'Design System'],
-    liveUrl: '',
-    // TODO: Tambahkan preview desain Figma ke public/assets/projects/coffe-shop-bahari.png
-    image: '/assets/projects/coffe-shop-bahari.png',
+    liveUrl: 'https://www.figma.com/community/file/1718996079651688640',
+    image: '/assets/projects/coffe-shop-bahari.jpg',
     accent: 'from-stone-600 to-amber-800',
   },
 ];

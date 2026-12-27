@@ -11,10 +11,14 @@ import {
   Linkedin,
   CheckCircle2,
   AlertCircle,
+  Loader2,
 } from 'lucide-react';
 import { PROFILE, SOCIAL_LINKS } from '../data/content';
 import { getComments, addComment } from '../services/commentStorage';
 import { RevealHeading, RevealLabel, RevealParagraph } from './TextReveal';
+
+const TARGET_EMAIL = 'rramadhani738@gmail.com';
+const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
 
 function SocialIcon({ id }) {
   if (id === 'linkedin') return <Linkedin className="h-5 w-5 text-blue-600" />;
@@ -23,29 +27,55 @@ function SocialIcon({ id }) {
 }
 
 export default function ContactSection() {
-  // Contact form state
+  // Contact form state (Web3Forms -> rramadhani738@gmail.com)
   const [contactForm, setContactForm] = useState({ name: '', email: '', message: '' });
   const [contactStatus, setContactStatus] = useState({ type: '', text: '' });
   const [sendingContact, setSendingContact] = useState(false);
 
-  // Comments state
+  // Comments state (Supabase)
   const [comments, setComments] = useState([]);
-  const [commentForm, setCommentForm] = useState({ name: '', message: '', avatarUrl: '' });
+  const [loadingComments, setLoadingComments] = useState(true);
+  const [commentForm, setCommentForm] = useState({
+    name: '',
+    message: '',
+    avatarFile: null,
+    avatarPreview: '',
+  });
   const [photoError, setPhotoError] = useState('');
+  const [commentStatus, setCommentStatus] = useState({ type: '', text: '' });
   const [submittingComment, setSubmittingComment] = useState(false);
 
   useEffect(() => {
-    getComments().then(setComments);
+    let active = true;
+    setLoadingComments(true);
+    getComments()
+      .then((rows) => {
+        if (active) setComments(rows);
+      })
+      .catch(() => {
+        if (active) {
+          setCommentStatus({
+            type: 'error',
+            text: 'Gagal memuat daftar komentar. Silakan coba muat ulang halaman.',
+          });
+        }
+      })
+      .finally(() => {
+        if (active) setLoadingComments(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleContactSubmit = async (e) => {
     e.preventDefault();
-    const formKey = import.meta.env.VITE_FORM_KEY;
+    const accessKey = import.meta.env.VITE_WEB3FORMS_ACCESS_KEY;
 
-    if (!formKey || formKey === 'your_web3forms_access_key_here') {
+    if (!accessKey || accessKey === 'your_web3forms_access_key_here') {
       setContactStatus({
-        type: 'info',
-        text: 'VITE_FORM_KEY belum dikonfigurasi di .env. Anda tetap dapat menghubungi langsung melalui email rramadhani738@gmail.com.',
+        type: 'error',
+        text: `Pengiriman formulir sedang tidak tersedia. Silakan kirim email langsung ke ${TARGET_EMAIL}.`,
       });
       return;
     }
@@ -58,22 +88,32 @@ export default function ContactSection() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({
-          access_key: formKey,
-          name: contactForm.name,
-          email: contactForm.email,
-          message: contactForm.message,
-          subject: `Pesan Portofolio dari ${contactForm.name}`,
+          access_key: accessKey,
+          email: TARGET_EMAIL,
+          subject: `Pesan Portofolio dari ${contactForm.name.trim()}`,
+          from_name: contactForm.name.trim(),
+          replyto: contactForm.email.trim(),
+          message: `Pengirim: ${contactForm.name.trim()} (${contactForm.email.trim()})\n\n${contactForm.message.trim()}`,
         }),
       });
       const data = await res.json();
-      if (data.success) {
-        setContactStatus({ type: 'success', text: 'Pesan berhasil dikirim! Terima kasih sudah menghubungi.' });
+      if (res.ok && data.success) {
+        setContactStatus({
+          type: 'success',
+          text: 'Pesan berhasil dikirim ke email Ridwan. Terima kasih sudah menghubungi!',
+        });
         setContactForm({ name: '', email: '', message: '' });
       } else {
-        setContactStatus({ type: 'error', text: data.message || 'Gagal mengirim pesan. Coba lagi nanti.' });
+        setContactStatus({
+          type: 'error',
+          text: data.message || 'Gagal mengirim pesan. Silakan coba beberapa saat lagi.',
+        });
       }
     } catch {
-      setContactStatus({ type: 'error', text: 'Terjadi kesalahan jaringan saat mengirim pesan.' });
+      setContactStatus({
+        type: 'error',
+        text: 'Terjadi kesalahan jaringan saat mengirim pesan. Periksa koneksi Anda dan coba lagi.',
+      });
     } finally {
       setSendingContact(false);
     }
@@ -84,26 +124,63 @@ export default function ContactSection() {
     setPhotoError('');
     if (!file) return;
 
-    if (file.size > 5 * 1024 * 1024) {
+    if (!file.type.startsWith('image/')) {
+      setPhotoError('Hanya file gambar (JPG, PNG, WEBP, GIF) yang diperbolehkan.');
+      return;
+    }
+
+    if (file.size > MAX_AVATAR_BYTES) {
       setPhotoError('Ukuran file maksimal 5MB.');
       return;
     }
 
     const reader = new FileReader();
     reader.onload = () => {
-      setCommentForm((prev) => ({ ...prev, avatarUrl: String(reader.result || '') }));
+      setCommentForm((prev) => ({
+        ...prev,
+        avatarFile: file,
+        avatarPreview: String(reader.result || ''),
+      }));
     };
     reader.readAsDataURL(file);
   };
 
   const handleCommentSubmit = async (e) => {
     e.preventDefault();
-    if (!commentForm.name.trim() || !commentForm.message.trim()) return;
+    const cleanName = commentForm.name.trim();
+    const cleanMessage = commentForm.message.trim();
+
+    if (cleanName.length < 2 || cleanName.length > 60) {
+      setCommentStatus({ type: 'error', text: 'Nama harus antara 2 hingga 60 karakter.' });
+      return;
+    }
+    if (cleanMessage.length < 2 || cleanMessage.length > 1000) {
+      setCommentStatus({ type: 'error', text: 'Komentar harus antara 2 hingga 1000 karakter.' });
+      return;
+    }
+
     setSubmittingComment(true);
-    const updated = await addComment(commentForm);
-    setComments(updated);
-    setCommentForm({ name: '', message: '', avatarUrl: '' });
-    setSubmittingComment(false);
+    setCommentStatus({ type: '', text: '' });
+
+    try {
+      const updated = await addComment({
+        name: cleanName,
+        message: cleanMessage,
+        avatarFile: commentForm.avatarFile,
+        avatarDataUrl: commentForm.avatarPreview,
+      });
+      setComments(updated);
+      setCommentForm({ name: '', message: '', avatarFile: null, avatarPreview: '' });
+      setPhotoError('');
+      setCommentStatus({ type: 'success', text: 'Komentar berhasil ditambahkan!' });
+    } catch (err) {
+      setCommentStatus({
+        type: 'error',
+        text: err?.message || 'Gagal menyimpan komentar. Silakan coba lagi.',
+      });
+    } finally {
+      setSubmittingComment(false);
+    }
   };
 
   const formatDate = (iso) => {
@@ -139,6 +216,8 @@ export default function ContactSection() {
                   <input
                     type="text"
                     required
+                    minLength={2}
+                    maxLength={80}
                     placeholder="Nama Anda"
                     value={contactForm.name}
                     onChange={(e) => setContactForm((p) => ({ ...p, name: e.target.value }))}
@@ -163,6 +242,8 @@ export default function ContactSection() {
                   <textarea
                     required
                     rows={4}
+                    minLength={5}
+                    maxLength={2000}
                     placeholder="Pesan Anda"
                     value={contactForm.message}
                     onChange={(e) => setContactForm((p) => ({ ...p, message: e.target.value }))}
@@ -175,9 +256,7 @@ export default function ContactSection() {
                     className={`flex items-start gap-2 rounded-xl p-3 text-xs ${
                       contactStatus.type === 'success'
                         ? 'bg-emerald-50 text-emerald-700'
-                        : contactStatus.type === 'error'
-                        ? 'bg-rose-50 text-rose-700'
-                        : 'bg-blue-50 text-blue-700'
+                        : 'bg-rose-50 text-rose-700'
                     }`}
                   >
                     {contactStatus.type === 'success' ? (
@@ -194,7 +273,11 @@ export default function ContactSection() {
                   disabled={sendingContact}
                   className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-3 text-sm font-semibold text-white shadow-md shadow-blue-600/20 transition hover:-translate-y-0.5 hover:bg-blue-700 hover:shadow-lg active:scale-[0.98] disabled:opacity-60"
                 >
-                  <Send className="h-4 w-4" />
+                  {sendingContact ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Send className="h-4 w-4" />
+                  )}
                   {sendingContact ? 'Mengirim...' : 'Kirim Pesan'}
                 </button>
               </form>
@@ -247,6 +330,8 @@ export default function ContactSection() {
                   <input
                     type="text"
                     required
+                    minLength={2}
+                    maxLength={60}
                     placeholder="Masukkan nama kamu"
                     value={commentForm.name}
                     onChange={(e) => setCommentForm((p) => ({ ...p, name: e.target.value }))}
@@ -261,6 +346,8 @@ export default function ContactSection() {
                   <textarea
                     required
                     rows={3}
+                    minLength={2}
+                    maxLength={1000}
                     placeholder="Tulis komentar kamu di sini..."
                     value={commentForm.message}
                     onChange={(e) => setCommentForm((p) => ({ ...p, message: e.target.value }))}
@@ -274,11 +361,11 @@ export default function ContactSection() {
                   </label>
 
                   <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-3">
-                    {commentForm.avatarUrl ? (
+                    {commentForm.avatarPreview ? (
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-3">
                           <img
-                            src={commentForm.avatarUrl}
+                            src={commentForm.avatarPreview}
                             alt="Preview avatar"
                             className="h-10 w-10 rounded-full object-cover"
                           />
@@ -288,7 +375,9 @@ export default function ContactSection() {
                         </div>
                         <button
                           type="button"
-                          onClick={() => setCommentForm((p) => ({ ...p, avatarUrl: '' }))}
+                          onClick={() =>
+                            setCommentForm((p) => ({ ...p, avatarFile: null, avatarPreview: '' }))
+                          }
                           className="rounded-lg p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700"
                         >
                           <X className="h-4 w-4" />
@@ -313,13 +402,34 @@ export default function ContactSection() {
                   {photoError && <p className="mt-1 text-xs text-rose-600">{photoError}</p>}
                 </div>
 
+                {commentStatus.text && (
+                  <div
+                    className={`flex items-start gap-2 rounded-xl p-3 text-xs ${
+                      commentStatus.type === 'success'
+                        ? 'bg-emerald-50 text-emerald-700'
+                        : 'bg-rose-50 text-rose-700'
+                    }`}
+                  >
+                    {commentStatus.type === 'success' ? (
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                    ) : (
+                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                    )}
+                    <span>{commentStatus.text}</span>
+                  </div>
+                )}
+
                 <button
                   type="submit"
                   disabled={submittingComment}
                   className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-3 text-sm font-semibold text-white shadow-md shadow-blue-600/20 transition hover:-translate-y-0.5 hover:bg-blue-700 hover:shadow-lg active:scale-[0.98] disabled:opacity-60"
                 >
-                  <Send className="h-4 w-4" />
-                  Kirim Komentar
+                  {submittingComment ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Send className="h-4 w-4" />
+                  )}
+                  {submittingComment ? 'Mengirim...' : 'Kirim Komentar'}
                 </button>
               </form>
             </div>
@@ -334,33 +444,44 @@ export default function ContactSection() {
               </div>
 
               <div className="custom-scrollbar mt-4 max-h-[340px] space-y-3 overflow-y-auto pr-1">
-                {comments.map((c) => (
-                  <div
-                    key={c.id}
-                    className="flex items-start gap-3 rounded-xl border border-slate-100 bg-slate-50/70 p-3.5"
-                  >
-                    {c.avatarUrl ? (
-                      <img
-                        src={c.avatarUrl}
-                        alt={c.name}
-                        className="h-9 w-9 shrink-0 rounded-full object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-100 text-xs font-bold text-blue-700">
-                        {c.name.slice(0, 2).toUpperCase()}
-                      </div>
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="truncate text-xs font-bold text-slate-900">{c.name}</p>
-                        <span className="shrink-0 text-[11px] text-slate-400">
-                          {formatDate(c.createdAt)}
-                        </span>
-                      </div>
-                      <p className="mt-1 text-xs leading-relaxed text-slate-600">{c.message}</p>
-                    </div>
+                {loadingComments ? (
+                  <div className="flex items-center justify-center gap-2 py-8 text-xs text-slate-500">
+                    <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
+                    Memuat komentar...
                   </div>
-                ))}
+                ) : comments.length === 0 ? (
+                  <p className="py-8 text-center text-xs text-slate-400">
+                    Belum ada komentar. Jadilah yang pertama menulis komentar!
+                  </p>
+                ) : (
+                  comments.map((c) => (
+                    <div
+                      key={c.id}
+                      className="flex items-start gap-3 rounded-xl border border-slate-100 bg-slate-50/70 p-3.5"
+                    >
+                      {c.avatarUrl ? (
+                        <img
+                          src={c.avatarUrl}
+                          alt={c.name}
+                          className="h-9 w-9 shrink-0 rounded-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-100 text-xs font-bold text-blue-700">
+                          {c.name.slice(0, 2).toUpperCase()}
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="truncate text-xs font-bold text-slate-900">{c.name}</p>
+                          <span className="shrink-0 text-[11px] text-slate-400">
+                            {formatDate(c.createdAt)}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-xs leading-relaxed text-slate-600">{c.message}</p>
+                      </div>
+                    </div>
+                  ))
+                )}
               </div>
             </div>
           </div>
