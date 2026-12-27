@@ -1,0 +1,42 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+  }
+
+  body {
+    overflow-x: hidden;
+  }
+}
+
+/* Subtle topographic contour SVG backgrounds matching reference video */
+.bg-topo-dark {
+  background-color: #080c14;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='600' viewBox='0 0 600 600'%3E%3Cg fill='none' stroke='%231e293b' stroke-width='1.1' stroke-opacity='0.55'%3E%3Cpath d='M-50 120 C 80 60, 180 190, 310 130 C 440 70, 520 180, 650 120'/%3E%3Cpath d='M-50 190 C 90 120, 210 260, 340 190 C 460 125, 530 230, 650 180'/%3E%3Cpath d='M-50 270 C 110 210, 220 330, 360 260 C 490 195, 550 290, 650 250'/%3E%3Cpath d='M-50 360 C 70 300, 190 420, 330 350 C 460 285, 540 390, 650 340'/%3E%3Cpath d='M-50 460 C 100 400, 230 510, 380 440 C 500 385, 560 470, 650 430'/%3E%3Cpath d='M120 -40 C 180 70, 90 170, 160 280 C 230 390, 140 500, 210 640'/%3E%3Cpath d='M390 -40 C 460 80, 350 210, 430 330 C 510 450, 410 530, 470 640'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 600px 600px;
+}
+
+.bg-topo-light {
+  background-color: #f8fafc;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='600' viewBox='0 0 600 600'%3E%3Cg fill='none' stroke='%23cbd5e1' stroke-width='1.1' stroke-opacity='0.55'%3E%3Cpath d='M-50 120 C 80 60, 180 190, 310 130 C 440 70, 520 180, 650 120'/%3E%3Cpath d='M-50 190 C 90 120, 210 260, 340 190 C 460 125, 530 230, 650 180'/%3E%3Cpath d='M-50 270 C 110 210, 220 330, 360 260 C 490 195, 550 290, 650 250'/%3E%3Cpath d='M-50 360 C 70 300, 190 420, 330 350 C 460 285, 540 390, 650 340'/%3E%3Cpath d='M-50 460 C 100 400, 230 510, 380 440 C 500 385, 560 470, 650 430'/%3E%3Cpath d='M120 -40 C 180 70, 90 170, 160 280 C 230 390, 140 500, 210 640'/%3E%3Cpath d='M390 -40 C 460 80, 350 210, 430 330 C 510 450, 410 530, 470 640'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 600px 600px;
+}
+
+/* Custom thin scrollbar for comments list */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}

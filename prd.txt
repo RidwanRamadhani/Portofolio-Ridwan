@@ -1,0 +1,31 @@
+Bangun aplikasi web portofolio untuk Ridwan Ramadhani (21 tahun, mahasiswa Teknik Informatika Universitas Pamulang;menggunakan React, Vite, Tailwind CSS, dan Framer Motion, dengan meniru struktur serta alur interaksi dari video referensi ssstik.io_1797724394998.mp4:
+
+Navbar & Hero: Floating pill navbar (Home, About, Portfolio, Contact) dengan indikator aktif + karakter/ikon kecil interaktif di atas pill aktif. Bagian Hero penuh gambar lanskap (dengan fallback gradien gelap jika aset belum ada), lalu transisi ke bagian gelap dengan subtle topographic contour background.
+
+About, Timeline & Folder Cards: Bagian About Me (judul besar, tombol CV & Projects, foto profil dengan efek hover mask/overlay yang rapi—bukan efek glitch berantakan), dua kolom Education & Experience bernomor, serta 3 kartu berbentuk folder interaktif (Projects, Certificates, Awards) yang mengangkat preview saat di-hover.
+
+Light Transition, Tabs & Collage: Transisi wipe tipografi besar ke tema terang berkontur, tab switcher + horizontal carousel (Projects, Certificates, Awards) dengan tombol detail/modal, serta galeri foto miring (tilted photo collage) yang responsif.
+
+Contact & Komentar: Form kontak (menggunakan VITE_FORM_KEY), kartu tautan sosial (Find Me), dan panel Komentar (form nama, komentar, opsional photo preview + daftar komentar; pisahkan adapter penyimpanan agar mudah dihubungkan ke Firebase/Supabase atau mock lokal).
+
+Arsitektur & Konten:
+
+Pisahkan seluruh data ke src/data/content.js dengan penanda TODO untuk aset gambar/video yang belum tersedia.
+
+Jaga estetika tetap bersih dan terukur (hindari neon glow berlebihan, metrik stok palsu, dan komentar kode generik).
+
+Jangan tampilkan label atau frasa "tugas kuliah" di bagian mana pun di UI.
+
+Isi data awal dengan:
+
+Proyek live: shopnowid.my.id, lezatmu.my.id, Saniyah Adilah, Undangan Digital (undangandigitalridwan.netlify.app / undangandigital.shopnowid.my.id), dan TopUpKu Game.
+
+Data & UI/UX (tampilkan sebagai Studi Kasus / Eksplorasi): dashboard analitik Credit Card Customer Data (dataset 660 baris, 7 kolom dengan Streamlit/visualisasi data) dan eksplorasi desain Figma termasuk Coffe Shop BAHARI.
+
+Sertifikat (hanya 2 item ini):
+
+Huawei ICT Academy — Overview of AI (Indonesian) (Sertifikat Penyelesaian, terbit 2026-11-09, kode ICT20261109002769, file Sertifikat Huawei Ridwan P1.jpg)
+
+Huawei ICT Academy — HCIA-AI V4.0 Course (Certificate of Completion, terbit 2026-11-20, kode ICT20261120017553, file Sertifikat Huawei Ridwan P2.jpg)
+
+Kontak: rramadhani738@gmail.com, GitHub [https://github.com/RidwanRamadhani](https://github.com/RidwanRamadhani), LinkedIn [https://www.linkedin.com/in/ridwan-ramadhani-996aa141b/?isSelfProfile=true](https://www.linkedin.com/in/ridwan-ramadhani-996aa141b/?isSelfProfile=true)
