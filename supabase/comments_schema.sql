@@ -1,4 +1,4 @@
--- Skrip SQL siap pakai untuk Supabase SQL Editor
+-- Skrip SQL siap pakai & idempotent untuk Supabase SQL Editor
 -- Tabel komentar publik portofolio Ridwan Ramadhani
 
 create table if not exists public.comments (
@@ -13,6 +13,7 @@ create table if not exists public.comments (
 alter table public.comments enable row level security;
 
 -- Policy SELECT publik
+drop policy if exists "Public can read comments" on public.comments;
 create policy "Public can read comments"
   on public.comments
   for select
@@ -20,6 +21,7 @@ create policy "Public can read comments"
   using (true);
 
 -- Policy INSERT publik dengan validasi panjang teks
+drop policy if exists "Public can insert comments" on public.comments;
 create policy "Public can insert comments"
   on public.comments
   for insert
@@ -40,17 +42,30 @@ values (
 )
 on conflict (id) do nothing;
 
+drop policy if exists "Public can view comment avatars" on storage.objects;
 create policy "Public can view comment avatars"
   on storage.objects
   for select
   to anon, authenticated
   using (bucket_id = 'comment-avatars');
 
+drop policy if exists "Public can upload comment avatars" on storage.objects;
 create policy "Public can upload comment avatars"
   on storage.objects
   for insert
   to anon, authenticated
   with check (bucket_id = 'comment-avatars');
 
--- Aktifkan Supabase Realtime untuk tabel comments
-alter publication supabase_realtime add table public.comments;
+-- Aktifkan Supabase Realtime untuk tabel comments (aman jika sudah terdaftar)
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'comments'
+  ) then
+    alter publication supabase_realtime add table public.comments;
+  end if;
+end $$;
